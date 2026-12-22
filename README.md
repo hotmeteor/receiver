@@ -85,7 +85,7 @@ Most providers use the same shape:
 'mailchimp' => ['webhook_secret' => env('MAILCHIMP_WEBHOOK_SECRET')],
 ```
 
-**Mailtrap** — Handles both [inbound email](https://docs.mailtrap.io/inbound-email/receiving-emails) and [sending events](https://docs.mailtrap.io/email-api-smtp/advanced/webhooks) (delivery, bounce, open, click and more). Set `webhook_secret` to the signing secret on the webhook's details page in Mailtrap, and keep the webhook's payload format set to JSON (the default).
+**Mailtrap** — Handles both [inbound email](https://docs.mailtrap.io/inbound-email/receiving-emails) and [sending events](https://docs.mailtrap.io/email-api-smtp/advanced/webhooks) (delivery, bounce, open, click and more). Set `webhook_secret` to the signing secret on the webhook's details page in Mailtrap. Both of Mailtrap's payload formats, JSON and JSON Lines, are supported.
 
 ```php
 'mailtrap' => ['webhook_secret' => env('MAILTRAP_WEBHOOK_SECRET')],
