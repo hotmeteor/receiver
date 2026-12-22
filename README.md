@@ -24,7 +24,7 @@ Out of the box, Receiver supports:
 
 Any other webhook source can be added with a [custom provider](#extending-receiver).
 
-![Tests](https://github.com/hotmeteor/receiver/workflows/Tests/badge.svg)
+![Tests](https://github.com/hotmeteor/receiver/actions/workflows/php.yml/badge.svg?branch=main)
 [![Latest Version on Packagist](https://img.shields.io/packagist/vpre/hotmeteor/receiver.svg?style=flat-square)](https://packagist.org/packages/hotmeteor/receiver)
 ![PHP from Packagist](https://img.shields.io/packagist/php-v/hotmeteor/receiver)
 
@@ -52,7 +52,7 @@ Any other webhook source can be added with a [custom provider](#extending-receiv
 
 ## Installation
 
-Requires PHP ^8.2 and Laravel 10+.
+Requires PHP ^8.2 and Laravel 12+. Receiver is tested against every Laravel version that still gets [security fixes](https://laravel.com/docs/releases#support-policy).
 
 ```shell
 composer require hotmeteor/receiver

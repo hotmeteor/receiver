@@ -5,19 +5,40 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  schedule:
+    # Weekly, to catch new Laravel and PHP releases
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
 
+  versions:
+    name: Resolve supported versions
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.resolve.outputs.matrix }}
+      php: ${{ steps.resolve.outputs.php }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build matrix
+        id: resolve
+        run: .github/scripts/supported-versions.sh | tee -a "$GITHUB_OUTPUT"
+
   lint:
     name: Lint (Pint)
+    needs: versions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ needs.versions.outputs.php }}
           coverage: none
 
       - name: Install dependencies
@@ -28,14 +49,15 @@ jobs:
 
   analyse:
     name: Analyse (PHPStan)
+    needs: versions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: ${{ needs.versions.outputs.php }}
           coverage: none
 
       - name: Install dependencies
@@ -46,35 +68,16 @@ jobs:
 
   tests:
     name: P${{ matrix.php }} - L${{ matrix.laravel }}
+    needs: versions
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        laravel: [ '10.*', '11.*', '12.*', '13.*' ]
-        php: [ '8.2', '8.3', '8.4' ]
-        include:
-          - laravel: '10.*'
-            testbench: '8.*'
-          - laravel: '11.*'
-            testbench: '9.*'
-          - laravel: '12.*'
-            testbench: '10.*'
-          - laravel: '13.*'
-            testbench: '11.*'
-        exclude:
-          # Laravel 10 was released before PHP 8.4
-          - laravel: '10.*'
-            php: '8.4'
-          # Laravel 13 requires PHP ^8.3
-          - laravel: '13.*'
-            php: '8.2'
+        include: ${{ fromJSON(needs.versions.outputs.matrix) }}
 
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Validate composer.json
-        run: composer validate
+      - uses: actions/checkout@v7
 
       - name: Setup PHP
         uses: shivammathur/setup-php@v2
@@ -83,20 +86,23 @@ jobs:
           extensions: dom, fileinfo, libxml, mbstring
           coverage: none
 
-      - name: Cache Composer packages
-        id: composer-cache
-        uses: actions/cache@v4
-        with:
-          path: vendor
-          key: ${{ runner.os }}-${{ matrix.php }}-${{ matrix.laravel }}-${{ hashFiles('**/composer.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-${{ matrix.php }}-${{ matrix.laravel }}-
+      - name: Validate composer.json
+        run: composer validate
 
       - name: Install dependencies
-        if: steps.composer-cache.outputs.cache-hit != 'true'
         run: |
-          composer require --dev "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" --no-interaction --no-update
+          composer require --dev "laravel/framework:${{ matrix.laravel }}.*" "orchestra/testbench:${{ matrix.testbench }}.*" --no-interaction --no-update
           composer update --prefer-dist --no-interaction --no-progress
 
       - name: Run test suite
         run: composer run-script test
+
+  # Matrix job names change over time, so require this one in branch protection.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [ versions, lint, analyse, tests ]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
