@@ -116,6 +116,42 @@ class MailtrapProviderTest extends TestCase
     }
 
     #[Test]
+    public function it_groups_json_lines_events_by_type(): void
+    {
+        $events = json_decode($this->mockPayload(), true)['events'];
+        $payload = implode("\n", array_map(json_encode(...), $events))."\n";
+
+        $request = $this->jsonLinesRequest($payload);
+        $provider = new MailtrapProvider('secret');
+
+        $this->assertSame([
+            'inbound.message_received' => [$events[0], $events[1]],
+            'delivery' => [$events[2]],
+        ], $provider->getEvent($request));
+        $this->assertSame(['events' => $events], $provider->getData($request));
+    }
+
+    #[Test]
+    public function it_dispatches_a_single_json_lines_event(): void
+    {
+        Log::partialMock()->shouldReceive('info')->once()->withArgs(['Webhook handled.'])->andReturnNull();
+
+        $secret = 'mailtrap-webhook-secret';
+        $event = json_decode($this->mockPayload(), true)['events'][0];
+        $payload = json_encode($event);
+
+        $request = $this->jsonLinesRequest($payload);
+        $request->headers->set('Mailtrap-Signature', hash_hmac('sha256', $payload, $secret));
+
+        $provider = new MailtrapProvider($secret);
+        $provider->setHandlerNamespace('Receiver\\Tests\\Fixtures');
+        $provider->receive($request);
+
+        $this->assertTrue($provider->dispatched(InboundMessageReceived::class));
+        $this->assertSame(['events' => [$event]], $provider->webhook()->getData());
+    }
+
+    #[Test]
     public function it_dispatches_matching_handler(): void
     {
         Log::partialMock()->shouldReceive('info')->once()->withArgs(['Webhook handled.'])->andReturnNull();
@@ -133,6 +169,11 @@ class MailtrapProviderTest extends TestCase
         $provider->receive($request);
 
         $this->assertTrue($provider->dispatched(InboundMessageReceived::class));
+    }
+
+    protected function jsonLinesRequest(string $payload): Request
+    {
+        return Request::create('/', 'POST', server: ['CONTENT_TYPE' => 'application/jsonl'], content: $payload);
     }
 
     /**
